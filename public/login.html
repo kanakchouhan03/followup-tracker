@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Login – FollowUp Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <div class="brand big"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 13l3.5 3.5L18 7.5M13.5 7.5H18V12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>FollowUp Tracker</div>
+    <p class="muted" id="subtitle">Health coach lead &amp; follow-up manager</p>
+
+    <div class="auth-tabs" id="tabs">
+      <button type="button" class="auth-tab active" data-mode="login">Login</button>
+      <button type="button" class="auth-tab" data-mode="signup">Sign up</button>
+    </div>
+
+    <form id="authForm" autocomplete="on">
+      <div class="field only-signup only-setup">
+        <label for="name">Your name</label>
+        <input id="name" name="name" autocomplete="name" placeholder="e.g. Coach Priya" />
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required />
+      </div>
+      <div class="field only-signup">
+        <label for="phone">Mobile number</label>
+        <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="9876543210" />
+      </div>
+      <div class="field no-forgot">
+        <label for="password">Password</label>
+        <div class="pw-wrap">
+          <input id="password" name="password" type="password" autocomplete="current-password" minlength="6" />
+          <button type="button" class="pw-eye" id="eye" aria-label="Show password" title="Show password">👁</button>
+        </div>
+      </div>
+      <div class="field only-signup">
+        <label for="note">Admin ke liye message (optional)</label>
+        <input id="note" name="note" placeholder="e.g. Main Priya ki team se hoon" />
+      </div>
+      <div class="forgot-row only-login"><button type="button" class="link small" id="forgotLink">Forgot password?</button></div>
+      <p class="small muted only-forgot">Apna email daaliye. Admin ko request jayegi, wo aapka naya password set karke aapko bata dengi.</p>
+
+      <div id="error" class="error hidden"></div>
+      <div id="ok" class="ok hidden"></div>
+      <button class="btn primary full" id="submitBtn" type="submit">Login</button>
+      <button type="button" class="link small back-link only-forgot" id="backLink">← Back to login</button>
+    </form>
+    <p class="muted small" id="hint"></p>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let mode = 'login';
+
+    const TEXT = {
+      login: { btn: 'Login', hint: 'Naya account? "Sign up" se request bhejiye.' },
+      signup: { btn: 'Send request', hint: 'Admin approve karengi, uske baad aap login kar payenge.' },
+      forgot: { btn: 'Send reset request', hint: 'Admin ho aur password bhool gayi? Computer pe "reset-password.bat" chalaiye.' },
+      setup: { btn: 'Create admin account', hint: 'Ye aapka Super Admin account hoga.' },
+    };
+
+    function setMode(m) {
+      mode = m;
+      document.body.dataset.mode = m;
+      document.querySelectorAll('.auth-tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === m));
+      $('tabs').classList.toggle('hidden', m === 'setup' || m === 'forgot');
+      $('submitBtn').textContent = TEXT[m].btn;
+      $('hint').textContent = TEXT[m].hint;
+      $('name').required = m === 'signup' || m === 'setup';
+      $('password').required = m !== 'forgot';
+      $('password').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+      $('subtitle').textContent = m === 'setup' ? 'First-time setup: create the owner (admin) account'
+        : m === 'signup' ? 'Coach account ke liye request bhejiye'
+        : m === 'forgot' ? 'Password reset' : 'Health coach lead & follow-up manager';
+      $('error').classList.add('hidden');
+      $('ok').classList.add('hidden');
+    }
+
+    document.querySelectorAll('.auth-tab').forEach((t) => t.addEventListener('click', () => setMode(t.dataset.mode)));
+    $('forgotLink').addEventListener('click', () => setMode('forgot'));
+    $('backLink').addEventListener('click', () => setMode('login'));
+    $('eye').addEventListener('click', () => {
+      const show = $('password').type === 'password';
+      $('password').type = show ? 'text' : 'password';
+      $('eye').textContent = show ? '🙈' : '👁';
+      $('eye').title = show ? 'Hide password' : 'Show password';
+    });
+
+    setMode('login');
+    fetch('/api/auth/status').then((r) => r.json()).then((s) => {
+      if (s.user) return location.replace('/');
+      if (s.needsSetup) setMode('setup');
+    });
+
+    $('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('error').classList.add('hidden');
+      $('ok').classList.add('hidden');
+      $('submitBtn').disabled = true;
+      const body = { email: $('email').value, password: $('password').value, name: $('name').value, phone: $('phone').value, note: $('note').value };
+      const url = { login: '/api/auth/login', signup: '/api/auth/signup', forgot: '/api/auth/forgot', setup: '/api/auth/setup' }[mode];
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Something went wrong');
+        if (mode === 'login' || mode === 'setup') return location.replace('/');
+        $('ok').textContent = mode === 'signup' ? data.message
+          : 'Request bhej di gayi ✅ Agar ye email registered hai, to admin aapka naya password set karke aapko bata dengi.';
+        $('ok').classList.remove('hidden');
+        $('authForm').reset();
+      } catch (err) {
+        $('error').textContent = err.message;
+        $('error').classList.remove('hidden');
+      } finally {
+        $('submitBtn').disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
