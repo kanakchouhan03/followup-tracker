@@ -331,7 +331,7 @@ function leadForm(l = {}) {
   return `<form id="leadForm" class="form-grid">
     <h4 class="span2">👤 Contact</h4>
     <div class="field"><label>Name</label><input name="name" value="${esc(l.name)}" /></div>
-    <div class="field"><label>Phone (WhatsApp)</label><input name="phone" value="${esc(l.phone)}" placeholder="9876543210" /></div>
+    <div class="field"><label>Phone (WhatsApp)</label><input name="phone" type="tel" inputmode="tel" autocomplete="off" value="${esc(l.phone)}" placeholder="9876543210" /></div>
     <div class="field"><label>City</label><input name="city" value="${esc(l.city)}" /></div>
     ${sourceField(l)}
     ${isAdmin ? `<div class="field span2"><label>Assigned coach</label><select name="ownerId">${S.users.filter((u) => u.active && u.status === 'approved').map((u) => `<option value="${u.id}" ${u.id === (l.ownerId || S.user.id) ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>` : ''}
@@ -917,7 +917,8 @@ function pendingCount() {
 function updateTeamBadge() {
   if (S.user.role !== 'admin') return;
   const n = pendingCount();
-  $('teamBtn').innerHTML = `👥 Team${n ? `<span class="badge count">${n}</span>` : ''}`;
+  $('teamBtn').innerHTML = `👥<span class="lbl"> Team</span>${n ? `<span class="badge count">${n}</span>` : ''}`;
+  $('teamBtn').setAttribute('aria-label', 'Team');
 }
 async function reloadUsers() {
   const { users } = await api('/api/users');
@@ -1184,7 +1185,7 @@ async function openSettings() {
   const u = S.user;
   const hook = `${location.origin}/webhook/whatsapp`;
   const aiHtml = await aiSettingsHtml();
-  openModal('⚙️ Settings', aiHtml + `
+  openModal('⚙️ Settings', `<div class="setup-box cal-box">${calendarSettingsHtml()}</div>` + aiHtml + `
     <form id="settingsForm" class="form-grid">
       <h4 class="span2">📱 WhatsApp</h4>
       <div class="field"><label>My WhatsApp number</label><input name="whatsappNumber" value="${esc(u.whatsappNumber)}" placeholder="919876543210" /></div>
@@ -1203,6 +1204,7 @@ async function openSettings() {
     </form>`, true);
   $('modalBody').querySelectorAll('[data-copytext]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.copytext)));
   wireAiSettings();
+  wireCalendarSettings();
   $('settingsForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
@@ -1313,6 +1315,7 @@ async function init() {
   populateCoachFilter();
   updateTeamBadge();
   initReminders();
+  initCalendar();
   await loadLeads();
   renderChat();
   api('/api/ai/status').then((s) => setAiMode(s.mode)).catch(() => {});

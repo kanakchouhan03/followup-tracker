@@ -9,7 +9,10 @@ import { MongoClient } from 'mongodb';
 import { FILE, USE_MONGO } from './paths.js';
 import { listBackupFiles } from './backup.js';
 
-const EMPTY = { users: [], sessions: [], leads: [], templates: [], loginLogs: [], settings: {} };
+const EMPTY = { users: [], sessions: [], leads: [], templates: [], loginLogs: [], settings: {}, gcal: {} };
+
+// Functions to call after every save (e.g. the Google Calendar sync).
+export const afterSave = new Set();
 const MONGO_URI = process.env.MONGODB_URI || '';
 
 export const storage = USE_MONGO ? 'mongodb' : 'file';
@@ -113,6 +116,7 @@ export async function replaceAll(data) {
 export function save() {
   if (storage === 'mongodb') queueMongoWrite();
   else saveFile();
+  for (const fn of afterSave) fn();
 }
 
 // Waits until every pending save has been written (use before exiting a script).

@@ -212,6 +212,10 @@ body.chat-open .main { margin-right: var(--chat-w); }
   background: #fdf0dc; border: 1px solid #f3d9ae; border-radius: var(--radius); color: var(--ink);
 }
 .remind[hidden] { display: none; }
+.remind.cal { background: #e8f0fe; border-color: #c6dafc; }
+.cal-box { margin-bottom: 16px; }
+.cal-box h4 { margin: 0 0 6px; }
+.cal-box p { margin: 0 0 10px; }
 .remind .btn { white-space: nowrap; }
 .toolbar {
   display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center;
@@ -546,4 +550,22 @@ body[data-mode="forgot"] .only-login, body[data-mode="forgot"] .only-signup, bod
   .modal-backdrop { padding: 0; }
   .modal { border-radius: 0; min-height: 100%; }
   .modal-head { top: 0; border-radius: 0; }
+
+  /* phones: 16px text so iPhone does not zoom in when a box is tapped */
+  input, select, textarea, .toolbar select { font-size: 16px; }
+  /* top bar buttons: icons only, so all of them fit without sideways scrolling */
+  .top-actions .lbl { display: none; }
+  .top-actions { justify-content: space-between; }
+  .top-actions .btn.ghost { font-size: 18px; padding: 8px 12px; min-height: 40px; }
+  /* counters: three small tiles in a row, so the leads start higher up */
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .stat { display: block; padding: 8px 9px; text-align: center; }
+  .stat-ic { display: none; }
+  .stat-n { display: block; font-size: 19px; }
+  .stat-l { display: block; font-size: 11.5px; }
+  .remind { padding: 10px 12px; gap: 10px; }
+}
+/* touch screens: no hover lift (it sticks after a tap) */
+@media (hover: none) {
+  .stat:hover { transform: none; }
 }

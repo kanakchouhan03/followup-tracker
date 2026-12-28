@@ -14,6 +14,12 @@ services:
         value: "22"
       - key: MONGODB_URI # MongoDB Atlas connection string, typed in the Render dashboard
         sync: false
+      - key: APP_URL # this app's address, e.g. https://followup-tracker.onrender.com (no / at the end)
+        sync: false
+      - key: GOOGLE_CLIENT_ID # optional, Google Calendar reminders (see README)
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
       - key: GEMINI_API_KEY # optional, free AI
         sync: false
       - key: ANTHROPIC_API_KEY # optional, paid AI

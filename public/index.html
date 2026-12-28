@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>FollowUp Tracker</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#0f9f6e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="FollowUp" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -15,9 +21,9 @@
       <span class="muted" id="whoami"></span>
       <button class="btn ghost" type="button" id="remindBtn">🔕</button>
       <button class="btn ghost" data-action="team" id="teamBtn" hidden>👥 Team</button>
-      <button class="btn ghost" data-action="profile">👤 Profile</button>
-      <button class="btn ghost" data-action="settings">⚙️ Settings</button>
-      <button class="btn ghost" data-action="logout">Logout</button>
+      <button class="btn ghost" data-action="profile" aria-label="Profile">👤<span class="lbl"> Profile</span></button>
+      <button class="btn ghost" data-action="settings" aria-label="Settings">⚙️<span class="lbl"> Settings</span></button>
+      <button class="btn ghost" data-action="logout" aria-label="Logout">🚪<span class="lbl"> Logout</span></button>
     </div>
   </header>
 
@@ -28,6 +34,12 @@
         <div class="grow"><strong id="remindTitle"></strong><br><span class="small" id="remindBody"></span></div>
         <button class="btn sm primary" type="button" id="remindGo">List dekhiye</button>
         <button class="icon-btn" type="button" id="remindClose" title="Close" aria-label="Close reminder">✕</button>
+      </section>
+      <section class="remind cal" id="gcalStrip" hidden>
+        <span aria-hidden="true">📅</span>
+        <div class="grow small" id="gcalText"></div>
+        <a class="btn sm primary" href="/api/google/connect">Jodiye</a>
+        <button class="icon-btn" type="button" id="gcalClose" title="Baad mein" aria-label="Close">✕</button>
       </section>
       <section class="stats" id="stats"></section>
 
@@ -76,6 +88,7 @@
 
   <script src="/templates.js"></script>
   <script src="/reminders.js"></script>
+  <script src="/calendar.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

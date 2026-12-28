@@ -7,6 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { db, save, uid, close, storage } from './db.js';
 import { offlineReply } from './offline-ai.js';
 import { startBackups } from './backup.js';
+import { googleConfigured, connectUrl, handleCallback, disconnect as disconnectGoogle, googleStatus, startCalendarSync } from './gcal.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -71,6 +72,7 @@ function publicUser(u, full = false) {
     whatsappNumber: u.whatsappNumber || '',
     whatsappPhoneNumberId: u.whatsappPhoneNumberId || '',
     createdAt: u.createdAt,
+    google: googleStatus(u), // never the token itself
   };
   for (const f of PROFILE_FIELDS) out[f] = u[f] || '';
   if (full) {
@@ -313,12 +315,38 @@ app.get('/api/login-logs', auth, adminOnly, (req, res) => {
 // A copy of all data for the admin to keep on their own computer (works with any storage).
 // Login sessions and saved AI keys are left out; restore it with restore-backup or import-to-mongo.
 app.get('/api/backup', auth, adminOnly, (req, res) => {
-  const { sessions: _sessions, settings, ...rest } = db;
+  const { sessions: _sessions, settings, users, gcal: _gcal, ...rest } = db;
   const { geminiKey: _g, anthropicKey: _a, ...safeSettings } = settings || {};
+  const safeUsers = users.map(({ google: _google, ...u }) => u); // Google access tokens stay on the server
   const day = new Date().toISOString().slice(0, 10);
   res.setHeader('Content-Disposition', `attachment; filename="followup-backup-${day}.json"`);
   res.setHeader('Cache-Control', 'no-store');
-  res.type('application/json').send(JSON.stringify({ ...rest, sessions: [], settings: safeSettings }, null, 2));
+  res.type('application/json').send(JSON.stringify({ ...rest, users: safeUsers, sessions: [], settings: safeSettings }, null, 2));
+});
+
+/* ───────────────────────── Google Calendar ───────────────────────── */
+
+app.get('/api/google/connect', auth, (req, res) => {
+  if (!googleConfigured()) return res.status(400).json({ error: 'Google Calendar abhi set nahi hai. Admin se kahiye.' });
+  res.redirect(connectUrl(req.user));
+});
+
+app.get('/api/google/callback', async (req, res) => {
+  const back = (msg) => res.redirect(`/?google=${encodeURIComponent(msg)}`);
+  const user = currentUser(req);
+  if (!user) return back('Pehle app mein login kariye, phir Settings se dobara Connect dabaiye.');
+  try {
+    await handleCallback(user, { code: str(req.query.code, 2000), state: str(req.query.state, 200), error: str(req.query.error, 200) });
+    back('connected');
+  } catch (err) {
+    console.error('Google connect failed:', err.message);
+    back(err.message);
+  }
+});
+
+app.post('/api/google/disconnect', auth, async (req, res) => {
+  await disconnectGoogle(req.user);
+  res.json({ user: publicUser(req.user, true) });
 });
 
 // Admin can still add a coach directly (already approved)
@@ -361,10 +389,11 @@ app.put('/api/users/:id', auth, adminOnly, (req, res) => {
   res.json({ user: publicUser(u, true) });
 });
 
-app.delete('/api/users/:id', auth, adminOnly, (req, res) => {
+app.delete('/api/users/:id', auth, adminOnly, async (req, res) => {
   const u = db.users.find((x) => x.id === req.params.id);
   if (!u) return res.status(404).json({ error: 'User not found' });
   if (u.id === req.user.id) return res.status(400).json({ error: 'You cannot delete yourself' });
+  await disconnectGoogle(u); // removes the app's calendar from their Google account
   // hand their leads to the admin who deletes them, so nothing is lost
   for (const l of db.leads) if (l.ownerId === u.id) l.ownerId = req.user.id;
   db.users = db.users.filter((x) => x.id !== u.id);
@@ -949,6 +978,7 @@ app.use((err, _req, res, _next) => {
 const server = app.listen(PORT, () => {
   console.log(`\n✅ FollowUp Tracker running at http://localhost:${PORT} (data: ${storage === 'mongodb' ? 'MongoDB' : 'file'})\n`);
   startBackups(db);
+  startCalendarSync();
   if (!process.env.WHATSAPP_VERIFY_TOKEN) console.log('ℹ️  WHATSAPP_VERIFY_TOKEN not set — WhatsApp webhook is disabled until you set it.');
 });
 

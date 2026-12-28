@@ -7,6 +7,7 @@ Instagram ad → WhatsApp pe aayi leads ko track karne ke liye: kisko call kiya,
   - Coach ko sirf apni leads dikhti hain. Admin ko sabki dikhti hain, aur wo leads dusre coach ko assign kar sakta hai.
 - **Lead tracker**: naam, phone, age, height, weight, target weight, BMI (auto), health problems, goal, status, call done ✓, follow-up date, visit/appointment date, notes, aur activity history.
 - **Dashboard filters**: New (call pending) · Today's follow-ups · Overdue (laal mein) · Upcoming · Converted.
+- **📅 Google Calendar**: har coach apna Google Calendar jod sakta hai; follow-up aur appointment phone pe notification ke saath aate hain (neeche setup dekhiye).
 - **🔔 Reminder (free)**: din mein teen baar (subah 10, dopahar 2, shaam 6) app batata hai ki kiska follow-up baaki hai. Upar **Reminder** button on karne par computer ka notification bhi aata hai. App browser ke kisi tab mein khula hona chahiye.
 - **⚠️ Duplicate number**: wahi number dobara daalne par app batata hai ki wo kiski list mein hai. Number +91, 0 ya space ke saath likha ho tab bhi pakda jaata hai. Zaroori ho to phir bhi save kar sakte hain.
 - **✅ Log call**: call ka result, agla follow-up date aur note save hota hai, phir seedha message bhejne ka option aata hai.
@@ -41,6 +42,23 @@ Localhost sirf aapke computer pe chalta hai. Baaki coaches tabhi use kar payenge
   3. [Render](https://render.com) → **New → Blueprint** → ye GitHub repo chuniye (`render.yaml` sab set kar deta hai). `MONGODB_URI` mein Atlas ka link daaliye.
   4. Free plan pe app 15 minute khaali rehne par so jaata hai; agli baar khulne mein ~30 second lagte hain. Data pe koi asar nahi.
 - **Option B (testing)**: `ngrok http 3000` se ek public URL mil jayega.
+
+### 📅 Google Calendar reminders (free, phone pe notification)
+Har coach **Settings → Google Calendar jodiye** dabakar apna Google account jod sakta hai. App uske Google account mein ek alag **FollowUp Tracker** calendar banata hai (baaki calendar na dekhe jaate, na badle jaate) aur usme daalta hai:
+- har follow-up aur appointment ka event, 30 minute pehle aur time pe notification ke saath
+- har subah 9:30 baje din ka summary ("Aaj 5 follow-up: …")
+
+Phone pe **Google Calendar app** ye notification deta hai. Calendar mein sirf lead ka naam, number aur status jaata hai, health details nahi.
+
+**Ek baar ka setup (Admin):**
+1. [console.cloud.google.com](https://console.cloud.google.com) → naya project → **APIs & Services → Library** → **Google Calendar API** → Enable.
+2. **Google Auth Platform → Branding**: app name "FollowUp Tracker", apna email. **Audience**: External. **Data access**: scope `.../auth/calendar.app.created` add kariye.
+3. **Audience → Publish app** ("In production"). Testing mode mein Google permission 7 din mein khatam kar deta hai. Bina verification ke 100 users tak chalta hai; login pe Google "app verified nahi hai" dikha sakta hai → **Advanced → Go to FollowUp Tracker** dabaiye.
+4. **Clients → Create client → Web application**. Authorized redirect URI: `https://AAPKA-DOMAIN/api/google/callback` (computer pe test ke liye `http://localhost:3000/api/google/callback`).
+5. Client ID aur Secret ko Render (ya `.env`) mein `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` mein daaliye, aur `APP_URL` mein app ka address. Restart.
+
+### 📱 Phone pe app ki tarah
+Phone ke browser mein app kholiye → menu → **Add to Home screen** (iPhone: Share → Add to Home Screen). Icon home screen pe aa jayega aur app poori screen mein khulega.
 
 ### WhatsApp connect karna (har coach apna number jod sakta hai)
 1. [developers.facebook.com](https://developers.facebook.com/apps) → App banaiye → **WhatsApp** product add kariye → business number jodiye.
