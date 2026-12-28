@@ -207,6 +207,12 @@ body.chat-open .main { margin-right: var(--chat-w); }
 .stat-converted { --tone: var(--brand); --tone-bg: var(--brand-soft); }
 
 /* ───────── toolbar ───────── */
+.remind {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 14px;
+  background: #fdf0dc; border: 1px solid #f3d9ae; border-radius: var(--radius); color: var(--ink);
+}
+.remind[hidden] { display: none; }
+.remind .btn { white-space: nowrap; }
 .toolbar {
   display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -512,6 +518,7 @@ body[data-mode="forgot"] .only-login, body[data-mode="forgot"] .only-signup, bod
   #whoami { display: none; }
 }
 @media (max-width: 640px) {
+  .remind-label { display: none; }
   :root { --top: 56px; }
   .topbar { padding: 0 12px; }
   .brand-sub { display: none; }

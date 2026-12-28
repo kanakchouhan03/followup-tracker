@@ -1,0 +1,24 @@
+# Render Blueprint: Render dashboard → New → Blueprint → choose this GitHub repo.
+# Data is kept in MongoDB Atlas (free tier), so the free Render plan is enough.
+services:
+  - type: web
+    name: followup-tracker
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/auth/status
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGODB_URI # MongoDB Atlas connection string, typed in the Render dashboard
+        sync: false
+      - key: GEMINI_API_KEY # optional, free AI
+        sync: false
+      - key: ANTHROPIC_API_KEY # optional, paid AI
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN # optional, WhatsApp auto-capture
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false

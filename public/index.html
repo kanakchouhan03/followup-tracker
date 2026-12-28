@@ -13,6 +13,7 @@
     <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 13l3.5 3.5L18 7.5M13.5 7.5H18V12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>FollowUp Tracker<span class="brand-sub">Lead &amp; follow-up manager</span></span></div>
     <div class="top-actions">
       <span class="muted" id="whoami"></span>
+      <button class="btn ghost" type="button" id="remindBtn">🔕</button>
       <button class="btn ghost" data-action="team" id="teamBtn" hidden>👥 Team</button>
       <button class="btn ghost" data-action="profile">👤 Profile</button>
       <button class="btn ghost" data-action="settings">⚙️ Settings</button>
@@ -22,6 +23,12 @@
 
   <div class="layout">
     <main class="main">
+      <section class="remind" id="remindStrip" role="status" hidden>
+        <span aria-hidden="true">🔔</span>
+        <div class="grow"><strong id="remindTitle"></strong><br><span class="small" id="remindBody"></span></div>
+        <button class="btn sm primary" type="button" id="remindGo">List dekhiye</button>
+        <button class="icon-btn" type="button" id="remindClose" title="Close" aria-label="Close reminder">✕</button>
+      </section>
       <section class="stats" id="stats"></section>
 
       <section class="toolbar">
@@ -68,6 +75,7 @@
   <div class="toast hidden" id="toast"></div>
 
   <script src="/templates.js"></script>
+  <script src="/reminders.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

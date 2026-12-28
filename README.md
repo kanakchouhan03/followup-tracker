@@ -7,6 +7,8 @@ Instagram ad → WhatsApp pe aayi leads ko track karne ke liye: kisko call kiya,
   - Coach ko sirf apni leads dikhti hain. Admin ko sabki dikhti hain, aur wo leads dusre coach ko assign kar sakta hai.
 - **Lead tracker**: naam, phone, age, height, weight, target weight, BMI (auto), health problems, goal, status, call done ✓, follow-up date, visit/appointment date, notes, aur activity history.
 - **Dashboard filters**: New (call pending) · Today's follow-ups · Overdue (laal mein) · Upcoming · Converted.
+- **🔔 Reminder (free)**: din mein teen baar (subah 10, dopahar 2, shaam 6) app batata hai ki kiska follow-up baaki hai. Upar **Reminder** button on karne par computer ka notification bhi aata hai. App browser ke kisi tab mein khula hona chahiye.
+- **⚠️ Duplicate number**: wahi number dobara daalne par app batata hai ki wo kiski list mein hai. Number +91, 0 ya space ke saath likha ho tab bhi pakda jaata hai. Zaroori ho to phir bhi save kar sakte hain.
 - **✅ Log call**: call ka result, agla follow-up date aur note save hota hai, phir seedha message bhejne ka option aata hai.
 - **💬 Message generator**: 10 ready templates (welcome, call ke baad confirmation, health summary, appointment confirm, 1 din pehle reminder, usi din ka reminder, call nahi uthaya, follow-up, purani lead, join ke baad). Hinglish / हिंदी / English mein. Naam, date, height, weight, BMI, kitna weight kam karna hai, sab apne aap bhar jaata hai → **Copy** ya **Open in WhatsApp**. Apne templates bhi save kar sakte hain (admin unhe sab coaches ke saath share kar sakta hai).
 - **🤖 AI Assistant (side chatbot)**: koi bhi situation likhiye ("lead bol rahi hai price zyada hai", "kal aane wali thi par aayi nahi"), aur custom message turant ready. Lead select karne par AI uski details use karta hai.
@@ -33,7 +35,11 @@ AI model **Claude Opus 5.5** use hota hai. Messages chhote hote hain, isliye eff
 
 ## Dusre coaches ke liye + WhatsApp webhook: server online rakhna
 Localhost sirf aapke computer pe chalta hai. Baaki coaches tabhi use kar payenge, aur WhatsApp leads tabhi aayengi, jab app internet pe ho:
-- **Option A (aasaan hosting)**: [Render](https://render.com) / [Railway](https://railway.app) jaisi kisi service pe deploy kariye. Start command `npm start` hai. `.env` wale variables unke dashboard mein daaliye. Ek **persistent disk** lagaiye aur `DB_FILE` ko us disk ke path pe set kariye, warna restart pe data mit jayega.
+- **Option A (free hosting): Render + MongoDB Atlas.** Render ke free plan pe files restart pe mit jaati hain, isliye data MongoDB Atlas (free) mein rakha jaata hai:
+  1. [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) pe free **M0** cluster banaiye (region: Mumbai). **Database Access** mein ek user banaiye (Autogenerate password). **Network Access** mein `0.0.0.0/0` allow kariye (Render ka IP badalta rehta hai, isliye suraksha password se hoti hai). **Connect → Drivers** se connection link copy kariye.
+  2. Purana data online le jaana hai? Link ko is computer ki `.env` mein `MONGODB_URI=` ke aage daaliye aur `node import-to-mongo.js` chalaiye. Phir `.env` se wo line hata dijiye, warna yahan ka app bhi online data badlega.
+  3. [Render](https://render.com) → **New → Blueprint** → ye GitHub repo chuniye (`render.yaml` sab set kar deta hai). `MONGODB_URI` mein Atlas ka link daaliye.
+  4. Free plan pe app 15 minute khaali rehne par so jaata hai; agli baar khulne mein ~30 second lagte hain. Data pe koi asar nahi.
 - **Option B (testing)**: `ngrok http 3000` se ek public URL mil jayega.
 
 ### WhatsApp connect karna (har coach apna number jod sakta hai)
@@ -48,4 +54,13 @@ Localhost sirf aapke computer pe chalta hai. Baaki coaches tabhi use kar payenge
 > Note: WhatsApp Business **App** wala number Cloud API se tabhi judta hai jab Meta ka "coexistence" onboarding use ho. Webhook set na ho tab bhi aap leads **+ Add Lead** se daal sakte hain. Messages "Open in WhatsApp" button se aapke normal WhatsApp mein khulte hain.
 
 ## Data
-Saara data `data/db.json` mein save hota hai. Iska backup rakhte rahiye. Passwords encrypted (scrypt hash) form mein save hote hain.
+Saara data `data/db.json` mein save hota hai, ya `MONGODB_URI` set ho to MongoDB mein. Passwords encrypted (scrypt hash) form mein save hote hain.
+
+**💾 Backup download**: Admin **Team** menu mein **Backup download** dabakar saara data ek file mein apne computer pe le sakti hain (login sessions aur AI keys usme nahi hote). Hafte mein ek baar le lijiye. Wo file `data/db.json` ki jagah rakh kar ya `import-to-mongo.js` se wapas laayi ja sakti hai.
+
+**Online (MongoDB) mode**: rozana ki copies MongoDB ke `backups` collection mein banti hain (pichhle 30 din). Wapas laane ke liye: Render mein app **Suspend** kariye, `.env` mein `MONGODB_URI` daal kar `node restore-backup.js` chalaiye, phir **Resume**. `reset-password.js` bhi isi tarah chalta hai.
+
+### Automatic backup
+- App chalte hi `data/backups` mein us din ki copy ban jaati hai (jaise `db-2026-12-28.json`) aur har ghante update hoti hai. Pichhle 30 din ki copies rehti hain. App band ho to backup nahi banta. **`data` folder delete mat kariye**, backup bhi usi ke andar hai.
+- **Data wapas lana**: server band kariye, `restore-backup.bat` chalaiye aur tareekh chuniye. Abhi wala data bhi alag se bach jaata hai.
+- **Laptop kharab ho jaye to?** `.env` mein `BACKUP_DIR=` ke aage kisi synced folder (Google Drive / OneDrive) ka path likh dijiye, phir copies wahan banengi. In files mein leads ke naam, number aur health details hain, isliye folder kisi ke saath share mat kariye.

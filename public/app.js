@@ -53,7 +53,7 @@ async function api(path, opts = {}) {
     throw new Error('Not logged in');
   }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(data.error || `Error ${r.status}`), { duplicate: !!data.duplicate });
   return data;
 }
 
@@ -138,11 +138,14 @@ function waNumber(phone) {
 }
 const isOpen = (l) => !CLOSED.includes(l.status);
 
+// Appointment day is over but nobody logged what happened, and no newer follow-up is set: the lead must not disappear.
+const missedAppt = (l) => l.status === 'Appointment Booked' && dayKind(l.appointmentAt) === 'overdue' && !['today', 'upcoming'].includes(dayKind(l.followUpAt));
+
 const FILTERS = {
   all: { label: 'All leads', test: () => true },
   new: { label: 'New (call pending)', test: (l) => l.status === 'New' },
-  today: { label: "Today's follow-ups", test: (l) => isOpen(l) && dayKind(l.followUpAt) === 'today' },
-  overdue: { label: 'Overdue', test: (l) => isOpen(l) && dayKind(l.followUpAt) === 'overdue' },
+  today: { label: "Today's follow-ups", test: (l) => isOpen(l) && (dayKind(l.followUpAt) === 'today' || dayKind(l.appointmentAt) === 'today') },
+  overdue: { label: 'Overdue', test: (l) => isOpen(l) && (dayKind(l.followUpAt) === 'overdue' || missedAppt(l)) },
   upcoming: { label: 'Upcoming', test: (l) => isOpen(l) && (dayKind(l.followUpAt) === 'upcoming' || dayKind(l.appointmentAt) === 'upcoming') },
   converted: { label: 'Converted', test: (l) => l.status === 'Converted' },
 };
@@ -267,7 +270,7 @@ function renderLeads() {
           ${health ? `<div class="lc-health">${esc(health)}${l.issues ? ' · 🩺 ' + esc(l.issues) : ''}</div>` : l.issues ? `<div class="lc-health">🩺 ${esc(l.issues)}</div>` : ''}
           <div class="lc-dates">
             ${l.followUpAt ? `<span class="date ${fk || ''}">🔁 Follow-up: ${esc(fmtLeadDate(l.followUpAt))}${fk === 'overdue' ? ' (overdue)' : fk === 'today' ? ' (today)' : ''}</span>` : ''}
-            ${l.appointmentAt ? `<span class="date appt">🗓 Visit/Appt: ${esc(fmtLeadDate(l.appointmentAt))}</span>` : ''}
+            ${l.appointmentAt ? `<span class="date ${missedAppt(l) ? 'overdue' : 'appt'}">🗓 Visit/Appt: ${esc(fmtLeadDate(l.appointmentAt))}${missedAppt(l) ? ' (result log kariye)' : isOpen(l) && dayKind(l.appointmentAt) === 'today' ? ' (today)' : ''}</span>` : ''}
             ${l.lastCalledAt ? `<span class="date muted">☎ Last call: ${esc(fmtDate(l.lastCalledAt))}</span>` : ''}
           </div>
           ${l.lastMessage ? `<div class="lc-msg">💬 ${esc(l.lastMessage)}</div>` : ''}
@@ -514,14 +517,17 @@ function openLead(id) {
     const fd = new FormData(form);
     const body = Object.fromEntries(fd.entries());
     sourceBody(body);
+    const send = () => (l ? api(`/api/leads/${l.id}`, { method: 'PUT', body }) : api('/api/leads', { method: 'POST', body }));
     try {
-      if (l) {
-        const { lead } = await api(`/api/leads/${l.id}`, { method: 'PUT', body });
-        Object.assign(l, lead);
-      } else {
-        const { lead } = await api('/api/leads', { method: 'POST', body });
-        S.leads.push(lead);
-      }
+      const { lead } = await send().catch((err) => {
+        if (!err.duplicate) throw err;
+        if (!confirm(`⚠️ ${err.message}\n\nPhir bhi save karein?`)) return {}; // form stays open, nothing is lost
+        body.allowDuplicate = true;
+        return send();
+      });
+      if (!lead) return;
+      if (l) Object.assign(l, lead);
+      else S.leads.push(lead);
       closeModal();
       render();
       toast('Saved ✓');
@@ -951,6 +957,7 @@ async function openTeam(tab) {
     <button class="chip ${tab === 'requests' ? 'active' : ''}" data-tab="requests">⏳ Requests${pend.length + resets.length ? ` (${pend.length + resets.length})` : ''}</button>
     <button class="chip ${tab === 'coaches' ? 'active' : ''}" data-tab="coaches">👥 Coaches</button>
     <button class="chip ${tab === 'logins' ? 'active' : ''}" data-tab="logins">🔐 Login history</button>
+    <a class="chip" href="/api/backup" download title="Saara data ek file mein apne computer par save kariye">💾 Backup download</a>
   </div>`;
 
   let body = '';
@@ -1286,6 +1293,7 @@ async function loadLeads() {
   const { leads } = await api('/api/leads');
   S.leads = leads;
   render();
+  checkReminders();
 }
 
 async function init() {
@@ -1304,6 +1312,7 @@ async function init() {
   applyMe(S.user);
   populateCoachFilter();
   updateTeamBadge();
+  initReminders();
   await loadLeads();
   renderChat();
   api('/api/ai/status').then((s) => setAiMode(s.mode)).catch(() => {});

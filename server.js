@@ -4,8 +4,9 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
-import { db, save, uid } from './db.js';
+import { db, save, uid, close, storage } from './db.js';
 import { offlineReply } from './offline-ai.js';
+import { startBackups } from './backup.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -85,6 +86,11 @@ function publicUser(u, full = false) {
 
 const str = (v, max = 2000) => (v === undefined || v === null ? '' : String(v).trim().slice(0, max));
 const digits = (v) => String(v || '').replace(/\D/g, '');
+// The same number typed as 98765 43210, 098765… or +91 98765… must count as one
+function phoneKey(v) {
+  const d = digits(v).replace(/^0+/, '');
+  return d.length === 12 && d.startsWith('91') ? d.slice(2) : d;
+}
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 function deviceLabel(ua = '') {
@@ -304,6 +310,17 @@ app.get('/api/login-logs', auth, adminOnly, (req, res) => {
   res.json({ logs });
 });
 
+// A copy of all data for the admin to keep on their own computer (works with any storage).
+// Login sessions and saved AI keys are left out; restore it with restore-backup or import-to-mongo.
+app.get('/api/backup', auth, adminOnly, (req, res) => {
+  const { sessions: _sessions, settings, ...rest } = db;
+  const { geminiKey: _g, anthropicKey: _a, ...safeSettings } = settings || {};
+  const day = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Disposition', `attachment; filename="followup-backup-${day}.json"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.type('application/json').send(JSON.stringify({ ...rest, sessions: [], settings: safeSettings }, null, 2));
+});
+
 // Admin can still add a coach directly (already approved)
 app.post('/api/users', auth, adminOnly, (req, res) => {
   const name = str(req.body.name, 100);
@@ -412,6 +429,20 @@ function addActivity(lead, user, type, text) {
   if (lead.activity.length > 200) lead.activity.length = 200;
 }
 
+// Is this number already on someone's list? Coaches cannot open each other's leads,
+// so for another coach's lead they are told only whose it is, not the lead's name or details.
+function duplicateOf(user, phone, exceptId) {
+  const key = phoneKey(phone);
+  if (key.length < 7) return null; // empty or half-typed number
+  const same = db.leads.filter((l) => l.id !== exceptId && phoneKey(l.phone) === key);
+  const lead = same.find((l) => l.ownerId === user.id) || same[0];
+  if (!lead) return null;
+  const owner = db.users.find((u) => u.id === lead.ownerId)?.name || 'kisi aur coach';
+  if (lead.ownerId === user.id) return `Ye number pehle se aapki list mein hai: ${lead.name || 'bina naam ki lead'} (${lead.status}).`;
+  if (user.role === 'admin') return `Ye number pehle se ${owner} ki list mein hai: ${lead.name || 'bina naam ki lead'} (${lead.status}).`;
+  return `Ye number pehle se ${owner} ki list mein hai.`;
+}
+
 app.get('/api/leads', auth, (req, res) => {
   const leads = db.leads.filter((l) => canAccess(req.user, l));
   res.json({ leads });
@@ -420,6 +451,8 @@ app.get('/api/leads', auth, (req, res) => {
 app.post('/api/leads', auth, (req, res) => {
   const b = req.body;
   if (!str(b.name) && !str(b.phone)) return res.status(400).json({ error: 'Name or phone is required' });
+  const dup = !b.allowDuplicate && duplicateOf(req.user, b.phone);
+  if (dup) return res.status(409).json({ error: dup, duplicate: true });
   const lead = {
     id: uid(),
     ownerId: req.user.role === 'admin' && b.ownerId && db.users.some((u) => u.id === b.ownerId) ? b.ownerId : req.user.id,
@@ -441,6 +474,10 @@ app.put('/api/leads/:id', auth, (req, res) => {
   const lead = db.leads.find((l) => l.id === req.params.id);
   if (!lead || !canAccess(req.user, lead)) return res.status(404).json({ error: 'Lead not found' });
   const b = req.body;
+  if (b.phone !== undefined && !b.allowDuplicate && phoneKey(b.phone) !== phoneKey(lead.phone)) {
+    const dup = duplicateOf(req.user, b.phone, lead.id);
+    if (dup) return res.status(409).json({ error: dup, duplicate: true });
+  }
   const before = { called: lead.called, status: lead.status, followUpAt: lead.followUpAt, appointmentAt: lead.appointmentAt, vibe: lead.vibe || null };
 
   applyLeadFields(lead, b);
@@ -865,7 +902,7 @@ app.post('/webhook/whatsapp', (req, res) => {
           if (!phone) continue;
           const contact = (v.contacts || []).find((c) => digits(c.wa_id) === phone);
           const text = messageText(m);
-          let lead = db.leads.find((l) => l.ownerId === owner.id && digits(l.phone) === phone);
+          let lead = db.leads.find((l) => l.ownerId === owner.id && phoneKey(l.phone) === phoneKey(phone));
           if (!lead) {
             lead = {
               id: uid(),
@@ -909,7 +946,18 @@ app.use((err, _req, res, _next) => {
   res.status(err.status || 500).json({ error: err.type === 'entity.parse.failed' ? 'Invalid request' : 'Server error' });
 });
 
-app.listen(PORT, () => {
-  console.log(`\n✅ FollowUp Tracker running at http://localhost:${PORT}\n`);
+const server = app.listen(PORT, () => {
+  console.log(`\n✅ FollowUp Tracker running at http://localhost:${PORT} (data: ${storage === 'mongodb' ? 'MongoDB' : 'file'})\n`);
+  startBackups(db);
   if (!process.env.WHATSAPP_VERIFY_TOKEN) console.log('ℹ️  WHATSAPP_VERIFY_TOKEN not set — WhatsApp webhook is disabled until you set it.');
 });
+
+// Hosting stops the app with SIGTERM on every deploy or restart: finish writing data first.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.once(sig, () => {
+    server.close();
+    close()
+      .catch((err) => console.error('Could not finish saving:', err.message))
+      .finally(() => process.exit(0));
+  });
+}
