@@ -53,11 +53,49 @@ async function tokenRequest(params) {
   return data;
 }
 
-// Finishes the Google sign-in. `user` is whoever is logged in to the app in this browser.
+/* ───────── "Continue with Google" login (only name + email, no calendar access) ───────── */
+
+const LOGIN_SCOPE = 'openid email profile';
+
+export function loginUrl() {
+  const state = crypto.randomBytes(24).toString('hex');
+  pendingStates.set(state, { login: true, expires: Date.now() + 10 * 60_000 });
+  const q = new URLSearchParams({
+    client_id: CLIENT_ID,
+    redirect_uri: REDIRECT,
+    response_type: 'code',
+    scope: LOGIN_SCOPE,
+    prompt: 'select_account',
+    state,
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
+}
+
+// The calendar connect and the login both come back to /api/google/callback; this tells them apart.
+export const isLoginState = (state) => !!pendingStates.get(state)?.login;
+
+// Finishes a Google login and returns the person's Google profile: { sub, email, name }.
+export async function finishLogin({ code, state, error }) {
+  const pending = pendingStates.get(state);
+  pendingStates.delete(state);
+  if (!pending?.login || pending.expires < Date.now()) throw new Error('Link purana ho gaya. Dobara "Google se continue kariye" dabaiye.');
+  if (error) throw new Error(error === 'access_denied' ? 'Google login cancel ho gaya.' : `Google: ${error}`);
+  const tok = await tokenRequest({ code, grant_type: 'authorization_code', redirect_uri: REDIRECT });
+  const r = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+    headers: { Authorization: `Bearer ${tok.access_token}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  const p = await r.json().catch(() => ({}));
+  if (!r.ok || !p.sub || !p.email) throw new Error('Google se aapki details nahi mil payi. Dobara try kariye.');
+  if (p.email_verified === false) throw new Error('Is Google account ka email verified nahi hai.');
+  return { sub: String(p.sub), email: String(p.email).toLowerCase(), name: String(p.name || p.email.split('@')[0]).slice(0, 100) };
+}
+
+// Finishes the Google Calendar connect. `user` is whoever is logged in to the app in this browser.
 export async function handleCallback(user, { code, state, error }) {
   const pending = pendingStates.get(state);
   pendingStates.delete(state);
-  if (!pending || pending.expires < Date.now() || pending.userId !== user.id) throw new Error('Link purana ho gaya. Settings se dobara "Connect" dabaiye.');
+  if (!pending || pending.login || pending.expires < Date.now() || pending.userId !== user.id) throw new Error('Link purana ho gaya. Settings se dobara "Connect" dabaiye.');
   if (error) throw new Error(error === 'access_denied' ? 'Aapne Google Calendar ki permission nahi di.' : `Google: ${error}`);
   const tok = await tokenRequest({ code, grant_type: 'authorization_code', redirect_uri: REDIRECT });
   if (!tok.refresh_token) throw new Error('Google ne permission token nahi diya. Dobara try kariye.');

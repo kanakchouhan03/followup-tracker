@@ -44,11 +44,36 @@ function showCalendarAsk() {
   $('gcalText').textContent = g.needsReconnect ? 'Google Calendar ka connection toot gaya hai. Dobara jodiye, warna notification nahi aayenge.' : 'Follow-up ka notification phone pe paane ke liye apna Google Calendar jodiye.';
 }
 
+// Right after login: ask once whether to connect Google Calendar (only if it is set up and not connected yet)
+function askCalendarAfterLogin() {
+  const g = gStatus();
+  if (!g.available || (g.connected && !g.needsReconnect)) return;
+  openModal('📅 Google Calendar jodein?', `<div class="cal-ask">
+      <div class="big-ic">📅</div>
+      <p><b>Follow-up ka notification phone pe chahiye?</b></p>
+      <ul class="small">
+        <li>Har follow-up aur appointment aapke Google Calendar mein aa jayega.</li>
+        <li>Phone pe 30 minute pehle aur time pe notification aayega.</li>
+        <li>Har subah 9:30 baje: "Aaj itne follow-up lene hain".</li>
+        <li>App sirf apna alag <b>FollowUp Tracker</b> calendar banata hai. Aapke baaki events na dekhe jaate, na badle jaate. Health details calendar mein nahi jaati.</li>
+      </ul>
+      <div class="row">
+        <a class="btn primary" href="/api/google/connect">Haan, jodiye</a>
+        <button class="btn" type="button" id="calLater">Abhi nahi</button>
+      </div>
+      <p class="small muted">Baad mein Settings → Google Calendar se bhi jod sakte hain.</p>
+    </div>`);
+  $('calLater').addEventListener('click', closeModal);
+}
+
 // called once by app.js after login
 function initCalendar() {
-  const msg = new URLSearchParams(location.search).get('google');
+  const params = new URLSearchParams(location.search);
+  const msg = params.get('google');
+  const welcome = params.has('welcome');
+  if (msg || welcome) history.replaceState(null, '', location.pathname);
+  if (welcome) askCalendarAfterLogin();
   if (msg) {
-    history.replaceState(null, '', location.pathname);
     if (msg === 'connected') toast('✅ Google Calendar jud gaya. Follow-up thodi der mein calendar mein dikhne lagenge.');
     else toast(msg, true);
   }

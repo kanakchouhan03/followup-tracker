@@ -7,7 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { db, save, uid, close, storage } from './db.js';
 import { offlineReply } from './offline-ai.js';
 import { startBackups } from './backup.js';
-import { googleConfigured, connectUrl, handleCallback, disconnect as disconnectGoogle, googleStatus, startCalendarSync } from './gcal.js';
+import { googleConfigured, connectUrl, loginUrl, isLoginState, finishLogin, handleCallback, disconnect as disconnectGoogle, googleStatus, startCalendarSync } from './gcal.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -73,6 +73,7 @@ function publicUser(u, full = false) {
     whatsappPhoneNumberId: u.whatsappPhoneNumberId || '',
     createdAt: u.createdAt,
     google: googleStatus(u), // never the token itself
+    hasPassword: !!u.passwordHash, // false for accounts made with "Continue with Google"
   };
   for (const f of PROFILE_FIELDS) out[f] = u[f] || '';
   if (full) {
@@ -169,7 +170,7 @@ function bump(key, minutes = 15) {
 
 app.get('/api/auth/status', (req, res) => {
   const u = currentUser(req);
-  res.json({ needsSetup: db.users.length === 0, user: u ? publicUser(u) : null });
+  res.json({ needsSetup: db.users.length === 0, user: u ? publicUser(u) : null, googleLogin: googleConfigured() });
 });
 
 // First-time setup: creates the owner (super admin) account. Only works while there are no users.
@@ -289,7 +290,8 @@ app.put('/api/me', auth, (req, res) => {
     u.whatsappPhoneNumberId = id;
   }
   if (b.newPassword) {
-    if (!verifyPassword(String(b.currentPassword || ''), u.passwordHash)) {
+    // accounts made with Google have no password yet, so they can set one without the old one
+    if (u.passwordHash && !verifyPassword(String(b.currentPassword || ''), u.passwordHash)) {
       return res.status(400).json({ error: 'Current password galat hai' });
     }
     if (String(b.newPassword).length < 6) return res.status(400).json({ error: 'New password must be at least 6 characters' });
@@ -331,7 +333,51 @@ app.get('/api/google/connect', auth, (req, res) => {
   res.redirect(connectUrl(req.user));
 });
 
+// "Continue with Google" on the login page. A new person gets a pending account (admin approves it),
+// a known person (same Google account, or same email) is logged in.
+app.get('/api/auth/google', (req, res) => {
+  if (!googleConfigured()) return res.redirect(`/login.html?msg=${encodeURIComponent('Google login abhi set nahi hai. Email aur password se login kariye.')}`);
+  res.redirect(loginUrl());
+});
+
+async function googleLogin(req, res) {
+  const toLogin = (msg, ok = false) => res.redirect(`/login.html?${ok ? 'ok' : 'msg'}=${encodeURIComponent(msg)}`);
+  let p;
+  try {
+    p = await finishLogin({ code: str(req.query.code, 2000), state: str(req.query.state, 200), error: str(req.query.error, 200) });
+  } catch (err) {
+    console.error('Google login failed:', err.message);
+    return toLogin(err.message);
+  }
+  let user = db.users.find((u) => u.googleSub === p.sub) || db.users.find((u) => u.email === p.email);
+  if (!user) {
+    if (db.users.length === 0) return toLogin('Pehle admin account banana hoga (email aur password se).');
+    const ipKey = 'signup:' + req.ip;
+    if (tooMany(ipKey, 5)) return toLogin('Bahut saari requests. 1 ghante baad try kariye.');
+    bump(ipKey, 60);
+    user = { id: uid(), name: p.name, email: p.email, phone: '', passwordHash: null, googleSub: p.sub, role: 'coach', status: 'pending', active: true, signupNote: 'Google se sign up', createdAt: now() };
+    db.users.push(user);
+    logAuth(req, user, p.email, 'signup_request');
+    save();
+    return toLogin(`Request bhej di gayi hai ✅ (${p.email}) Admin approve karengi, uske baad "Google se continue kariye" dabakar login ho jayega.`, true);
+  }
+  if (!user.googleSub) user.googleSub = p.sub; // links an older email+password account to this Google account
+  const st = userStatus(user);
+  const blocked = st === 'pending' ? ['pending', 'Aapka account abhi approval ke liye pending hai ⏳ Admin approve karengi, tab login hoga.']
+    : st === 'rejected' ? ['rejected', 'Aapki account request approve nahi hui. Admin se contact kariye.']
+    : !user.active ? ['disabled', 'Your account is disabled. Contact admin.'] : null;
+  if (blocked) {
+    logAuth(req, user, p.email, blocked[0]);
+    save();
+    return toLogin(blocked[1]);
+  }
+  logAuth(req, user, p.email, 'success');
+  createSession(req, res, user);
+  res.redirect('/?welcome=1');
+}
+
 app.get('/api/google/callback', async (req, res) => {
+  if (isLoginState(str(req.query.state, 200))) return googleLogin(req, res);
   const back = (msg) => res.redirect(`/?google=${encodeURIComponent(msg)}`);
   const user = currentUser(req);
   if (!user) return back('Pehle app mein login kariye, phir Settings se dobara Connect dabaiye.');

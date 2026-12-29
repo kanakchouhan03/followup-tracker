@@ -461,6 +461,15 @@ body.chat-open .chat { display: flex; animation: slide-in .25s var(--ease); }
 .pw-eye:hover { background: var(--soft); }
 .forgot-row { text-align: right; margin: -4px 0 12px; }
 .back-link { display: block; margin: 14px auto 0; }
+.google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: var(--ink); border: 1px solid var(--line); font-weight: 600; padding: 11px 14px; }
+.google-btn:hover { background: #f7f9f8; border-color: #c2cdc7; }
+.google-box { margin-bottom: 4px; }
+.or-line { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--muted); font-size: 12.5px; }
+.or-line::before, .or-line::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.cal-ask { text-align: center; }
+.cal-ask .big-ic { font-size: 42px; line-height: 1; margin: 4px 0 10px; }
+.cal-ask ul { text-align: left; margin: 12px 0 16px; padding-left: 20px; }
+.cal-ask .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .ok { background: #e3f5ea; color: var(--brand-dark); border: 1px solid #c4ead5; padding: 9px 11px; border-radius: 10px; margin-bottom: 10px; font-size: 14px; }
 body[data-mode="login"] .only-signup, body[data-mode="login"] .only-setup:not(.only-signup), body[data-mode="login"] .only-forgot,
 body[data-mode="signup"] .only-login, body[data-mode="signup"] .only-forgot,

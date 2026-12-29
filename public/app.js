@@ -1094,8 +1094,8 @@ function openProfile() {
       ${f('experience', 'Experience', 'text', 'e.g. 5 years')}
       ${f('instagram', 'Instagram handle', 'text', '@yourhandle')}
       <div class="field span2"><label>About me</label><textarea name="bio" rows="3">${esc(u.bio || '')}</textarea></div>
-      <h4 class="span2">Change password</h4>
-      <div class="field"><label>Current password</label><div class="pw-wrap"><input name="currentPassword" type="password" autocomplete="current-password" /><button type="button" class="pw-eye" data-eye>👁</button></div></div>
+      <h4 class="span2">${u.hasPassword === false ? 'Password banaiye (optional, Google ke bina login ke liye)' : 'Change password'}</h4>
+      ${u.hasPassword === false ? '' : `<div class="field"><label>Current password</label><div class="pw-wrap"><input name="currentPassword" type="password" autocomplete="current-password" /><button type="button" class="pw-eye" data-eye>👁</button></div></div>`}
       <div class="field"><label>New password</label><div class="pw-wrap"><input name="newPassword" type="password" autocomplete="new-password" minlength="6" /><button type="button" class="pw-eye" data-eye>👁</button></div></div>
       <div class="span2 form-actions"><span class="grow"></span><button class="btn primary">Save profile</button></div>
     </form>`, true);
